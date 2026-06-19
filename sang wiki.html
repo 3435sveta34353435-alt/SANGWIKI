@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SANG — Журнал учёта мероприятий</title>
+    <style>
+        :root {
+            --bg: #0a0c0f;
+            --panel: rgba(20, 24, 30, 0.92);
+            --border: rgba(255, 255, 255, 0.18);
+            --border-strong: rgba(255, 255, 255, 0.35);
+            --green: #2d7a3a;
+            --green-light: #4caf50;
+            --gold: #c49b1d;
+            --gold-light: #e6c44c;
+            --red: #a03030;
+            --text: #c8ced6;
+            --text-bright: #f0f2f5;
+            --text-muted: #7a8088;
+            --accent: rgba(45, 122, 58, 0.25);
+            --shadow: 0 2px 12px rgba(0,0,0,0.5);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0c0f;
+            color: var(--text);
+            font-family: 'Segoe UI', 'Inter', 'Roboto', sans-serif;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -2;
+            background: url('https://i.imgur.com/zLl6vsi.jpeg') center/cover no-repeat;
+            background-color: #0a0c0f;
+            filter: brightness(0.45) saturate(0.7);
+        }
+        body::after {
+            content: '';
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+        }
+
+        .drop-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.75); z-index: 9999;
+            display: none; align-items: center; justify-content: center;
+            border: 4px dashed var(--gold-light); pointer-events: none;
+        }
+        .drop-overlay.show { display: flex; }
+        .drop-overlay .drop-text {
+            font-size: 24px; letter-spacing: 3px; color: var(--gold-light);
+            font-weight: 700; text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(230,196,76,0.6);
+        }
+
+        .header {
+            background: rgba(10,12,15,0.95);
+            backdrop-filter: blur(20px);
+            border-bottom: 2px solid var(--border-strong);
+            padding: 14px 28px;
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 14px;
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+        }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .logo-star {
+            font-size: 30px; color: var(--gold-light);
+            filter: drop-shadow(0 0 10px rgba(230,196,76,0.7));
+            animation: starPulse 3s ease-in-out infinite;
+        }
+        @keyframes starPulse {
+            0%,100%{filter:drop-shadow(0 0 8px rgba(230,196,76,0.4));}
+            50%{filter:drop-shadow(0 0 20px rgba(230,196,76,0.9));}
+        }
+        .header-title { font-size: 17px; font-weight: 700; letter-spacing: 4px; color: #fff; text-transform: uppercase; }
+        .header-subtitle { font-size: 10px; letter-spacing: 3px; color: var(--gold-light); opacity: 0.85; }
+        .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .btn-rank {
+            background: rgba(0,0,0,0.5); border: 2px solid rgba(200,160,40,0.5); color: var(--gold-light);
+            padding: 8px 16px; font-size: 11px; letter-spacing: 2px; cursor: pointer;
+            transition: all 0.3s; font-family: inherit; border-radius: 3px; font-weight: 600;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+        }
+        .btn-rank:hover { background: rgba(200,160,40,0.2); border-color: var(--gold-light); box-shadow: 0 0 20px rgba(200,160,40,0.3); }
+
+        .container { max-width: 960px; margin: 0 auto; padding: 24px 20px 40px; }
+
+        .tabs { display: flex; gap: 0; margin-bottom: 0; border-bottom: 2px solid var(--border-strong); flex-wrap: wrap; }
+        .tab-btn {
+            padding: 12px 14px; background: rgba(0,0,0,0.4); border: 2px solid transparent;
+            color: var(--text-muted); font-family: inherit; font-size: 9px; letter-spacing: 1.5px;
+            cursor: pointer; text-transform: uppercase; font-weight: 700; transition: all 0.3s;
+            border-bottom: none; border-radius: 6px 6px 0 0; margin-right: 3px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6); white-space: nowrap;
+        }
+        .tab-btn:hover { color: #fff; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); }
+        .tab-btn.active { color: var(--gold-light); border-color: var(--gold); background: rgba(0,0,0,0.6); border-bottom: 2px solid var(--gold); }
+
+        .tab-content { display: none; padding-top: 16px; }
+        .tab-content.active { display: block; }
+
+        .card {
+            background: var(--panel); backdrop-filter: blur(14px);
+            border: 2px solid var(--border); border-radius: 8px;
+            margin-bottom: 14px; transition: all 0.3s; overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        .card:hover { border-color: var(--border-strong); }
+        .card.active-card { border-color: rgba(100,180,100,0.6); box-shadow: 0 0 30px rgba(76,175,80,0.15); }
+        .card-header {
+            background: rgba(255,255,255,0.03); padding: 14px 18px;
+            font-size: 12px; letter-spacing: 2.5px; color: var(--gold-light);
+            text-transform: uppercase; display: flex; align-items: center; gap: 10px;
+            cursor: pointer; user-select: none; font-weight: 700;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+        }
+        .card-header .icon { font-size: 18px; }
+        .card-header .arrow { margin-left: auto; transition: transform 0.3s; font-size: 11px; opacity: 0.7; }
+        .card.open .card-header .arrow { transform: rotate(180deg); }
+        .card-body { padding: 18px; display: none; }
+        .card.open .card-body { display: block; }
+
+        .rank-selector { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .rank-selector label { font-size: 11px; letter-spacing: 1.5px; color: var(--text-muted); white-space: nowrap; font-weight: 600; }
+        .rank-selector select {
+            background: rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.25); color: var(--gold-light);
+            padding: 10px 14px; font-family: inherit; font-size: 13px; letter-spacing: 1px;
+            cursor: pointer; transition: all 0.3s; border-radius: 4px; font-weight: 600;
+        }
+        .rank-selector select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 15px rgba(200,160,40,0.25); }
+        .rank-selector .arrow-rank { color: var(--gold-light); font-size: 18px; font-weight: bold; }
+        .rank-info-badge {
+            display: inline-block; background: rgba(200,160,40,0.1); border: 2px solid rgba(200,160,40,0.4);
+            padding: 8px 16px; font-size: 11px; letter-spacing: 1px; color: var(--gold-light);
+            border-radius: 4px; margin-top: 10px; font-weight: 600;
+        }
+
+        .summary-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 18px; }
+        .stat-box {
+            background: var(--panel); backdrop-filter: blur(14px);
+            border: 2px solid var(--border); padding: 18px 14px; text-align: center;
+            border-radius: 8px; transition: all 0.3s; box-shadow: var(--shadow);
+        }
+        .stat-value { font-size: 30px; font-weight: 700; color: #fff; letter-spacing: 1px; line-height: 1; text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+        .stat-value.gold { color: var(--gold-light); }
+        .stat-value.green { color: var(--green-light); }
+        .stat-label { font-size: 10px; letter-spacing: 2px; color: var(--text-muted); margin-top: 6px; text-transform: uppercase; font-weight: 600; }
+
+        .progress-wrap { margin-bottom: 20px; }
+        .progress-bar { height: 6px; background: rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #2d7a3a, #4caf50); transition: width 0.5s; border-radius: 10px; }
+        .progress-text { text-align: right; font-size: 10px; color: var(--text-muted); margin-top: 6px; letter-spacing: 1px; font-weight: 600; }
+
+        .event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 10px; }
+        .event-card {
+            background: rgba(255,255,255,0.03); border: 2px solid rgba(255,255,255,0.15);
+            padding: 14px; cursor: pointer; transition: all 0.25s; border-radius: 6px;
+            display: flex; align-items: center; gap: 10px; position: relative;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+        .event-card:hover { border-color: rgba(255,255,255,0.35); background: rgba(255,255,255,0.06); transform: translateY(-2px); }
+        .event-card.selected { border-color: var(--green-light); background: var(--accent); box-shadow: 0 0 25px rgba(76,175,80,0.2); }
+        .event-card .ev-icon { font-size: 22px; flex-shrink: 0; }
+        .event-card .ev-info { flex: 1; min-width: 0; }
+        .event-card .ev-name { font-size: 12px; letter-spacing: 0.5px; color: var(--text-bright); line-height: 1.3; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+        .event-card .ev-points { color: var(--gold-light); font-weight: 700; font-size: 13px; margin-top: 2px; }
+        .event-card .ev-count {
+            position: absolute; top: 8px; right: 8px; background: var(--green); color: #fff;
+            font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 700;
+            min-width: 22px; text-align: center; border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .input-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+        .input-row input {
+            flex: 1; min-width: 200px; background: rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.25);
+            color: #fff; padding: 12px 16px; font-family: inherit; font-size: 13px;
+            border-radius: 4px; transition: all 0.3s;
+        }
+        .input-row input:focus { outline: none; border-color: var(--green-light); box-shadow: 0 0 20px rgba(76,175,80,0.25); }
+        .input-row input::placeholder { color: rgba(255,255,255,0.25); }
+
+        .extra-blocks { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .extra-block {
+            flex: 1; min-width: 180px; background: rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.2); border-radius: 6px;
+            padding: 12px 14px; display: flex; align-items: center; gap: 10px; transition: all 0.3s;
+        }
+        .extra-block .extra-icon { font-size: 20px; flex-shrink: 0; }
+        .extra-block .extra-label { font-size: 11px; letter-spacing: 1px; color: var(--text-muted); white-space: nowrap; font-weight: 600; }
+        .extra-block input {
+            width: 70px; background: rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.25);
+            color: var(--gold-light); padding: 8px 10px; font-family: inherit; font-size: 14px;
+            text-align: center; border-radius: 4px; font-weight: 700; transition: all 0.3s;
+        }
+        .extra-block input:focus { outline: none; border-color: var(--green-light); }
+        .extra-block .extra-hint { font-size: 9px; color: var(--text-muted); letter-spacing: 0.5px; }
+
+        .btn {
+            background: rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.3); color: #ddd;
+            padding: 12px 22px; cursor: pointer; font-family: inherit; font-size: 11px;
+            letter-spacing: 2px; text-transform: uppercase; transition: all 0.3s;
+            border-radius: 4px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+        }
+        .btn:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.5); }
+        .btn.primary { background: var(--green); border-color: var(--green-light); color: #fff; }
+        .btn.primary:hover { background: #35853f; box-shadow: 0 0 25px rgba(76,175,80,0.4); }
+        .btn.danger { border-color: rgba(220,60,60,0.6); color: #f66; }
+        .btn.danger:hover { background: rgba(180,40,40,0.4); border-color: #f66; }
+        .btn.small { padding: 5px 10px; font-size: 10px; letter-spacing: 1px; }
+
+        .links-list { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+        .link-row {
+            display: flex; align-items: center; gap: 10px; font-size: 11px;
+            padding: 9px 12px; background: rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.15); border-radius: 4px;
+            word-break: break-all; flex-wrap: wrap;
+        }
+        .link-row a { color: var(--green-light); text-decoration: none; flex: 1; min-width: 150px; font-weight: 600; }
+        .link-row a:hover { text-decoration: underline; }
+        .link-row .link-bonus { color: var(--gold-light); font-size: 10px; background: rgba(230,196,76,0.15); padding: 2px 7px; border-radius: 3px; white-space: nowrap; font-weight: 600; }
+
+        .search-box { margin-bottom: 16px; }
+        .search-box input {
+            width: 100%; background: rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.3);
+            color: #fff; padding: 14px 18px; font-family: inherit; font-size: 14px;
+            border-radius: 6px; letter-spacing: 1px; transition: all 0.3s;
+        }
+        .search-box input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 20px rgba(200,160,40,0.25); }
+        .search-box input::placeholder { color: rgba(255,255,255,0.25); }
+        .search-results-count { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; margin-bottom: 10px; font-weight: 600; }
+        .pass-table-wrap { max-height: 500px; overflow-y: auto; border-radius: 6px; border: 2px solid rgba(255,255,255,0.2); }
+        .pass-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .pass-table th {
+            background: rgba(0,0,0,0.7); padding: 12px 14px; text-align: left;
+            font-size: 10px; letter-spacing: 2px; color: var(--gold-light);
+            text-transform: uppercase; position: sticky; top: 0; z-index: 2;
+            border-bottom: 2px solid rgba(255,255,255,0.2); font-weight: 700;
+        }
+        .pass-table td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .pass-table td input, .pass-table td select {
+            background: rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 5px 8px; font-family: inherit; font-size: 11px;
+            border-radius: 3px; width: 100%;
+        }
+        .pass-table td input:focus, .pass-table td select:focus { outline: none; border-color: var(--gold); }
+        .pass-table .highlight-match { background: rgba(230,196,76,0.12); border-left: 4px solid var(--gold); }
+
+        /* Цвета статусов в таблице */
+        .status-active { color: #4caf50 !important; font-weight: 700; }
+        .status-revoked { color: #f44336 !important; font-weight: 700; }
+        .pass-table td select.status-active { color: #4caf50 !important; font-weight: 700; }
+        .pass-table td select.status-revoked { color: #f44336 !important; font-weight: 700; }
+
+        .add-pass-row {
+            display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;
+            padding: 14px; background: rgba(0,0,0,0.5);
+            border: 2px dashed rgba(255,255,255,0.25); border-radius: 6px; align-items: center;
+        }
+        .add-pass-row input {
+            flex: 1; min-width: 120px; background: rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.2); color: #fff;
+            padding: 10px 14px; font-family: inherit; font-size: 12px; border-radius: 4px;
+        }
+        .add-pass-row input:focus { outline: none; border-color: var(--green-light); }
+        .add-pass-row select {
+            background: rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.2);
+            color: #fff; padding: 10px 14px; font-family: inherit; font-size: 12px;
+            border-radius: 4px; cursor: pointer;
+        }
+
+        .section-title {
+            font-size: 11px; letter-spacing: 3px; color: var(--text-muted);
+            text-transform: uppercase; margin: 24px 0 12px;
+            padding-bottom: 8px; border-bottom: 2px solid rgba(255,255,255,0.15);
+            font-weight: 700;
+        }
+
+        .empty-state { text-align: center; padding: 40px; color: rgba(255,255,255,0.2); font-size: 12px; letter-spacing: 2px; font-weight: 600; }
+
+        .rank-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .rank-table th, .rank-table td { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; }
+        .rank-table th { color: var(--gold-light); text-transform: uppercase; font-size: 10px; letter-spacing: 2px; font-weight: 700; }
+        .rank-table .highlight-row { background: var(--accent); }
+        .rank-table .highlight-row td { color: var(--green-light); font-weight: 700; }
+
+        .memo-section {
+            margin-bottom: 20px;
+            padding: 16px;
+            background: rgba(0,0,0,0.4);
+            border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 6px;
+        }
+        .memo-section h3 {
+            font-size: 14px; letter-spacing: 2px; color: var(--gold-light);
+            margin-bottom: 10px; text-transform: uppercase; font-weight: 700;
+            border-bottom: 2px solid rgba(200,160,40,0.3); padding-bottom: 6px;
+        }
+        .memo-section p, .memo-section li {
+            font-size: 12px; line-height: 1.7; color: var(--text);
+            letter-spacing: 0.5px; margin-bottom: 4px;
+        }
+        .memo-section ul { list-style: none; padding-left: 0; }
+        .memo-section ul li::before { content: '▸ '; color: var(--gold-light); font-weight: bold; }
+        .memo-section .highlight { color: var(--gold-light); font-weight: 700; }
+        .memo-section .danger { color: #f66; font-weight: 700; }
+        .memo-section .code-block {
+            background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1);
+            padding: 10px 14px; border-radius: 4px; font-family: 'Courier New', monospace;
+            font-size: 11px; color: var(--green-light); letter-spacing: 1px;
+            margin: 6px 0; white-space: pre-wrap;
+        }
+        .exam-question {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 4px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+        }
+        .exam-question .q { color: var(--gold-light); font-weight: 700; font-size: 13px; }
+        .exam-question .a { color: var(--green-light); font-size: 12px; margin-top: 4px; }
+
+        .toast {
+            position: fixed; bottom: 24px; right: 24px;
+            background: #1a3a1a; border: 2px solid var(--green-light); color: #fff;
+            padding: 14px 22px; font-family: inherit; font-size: 12px; letter-spacing: 1px;
+            opacity: 0; transform: translateY(20px); transition: all 0.3s;
+            pointer-events: none; z-index: 999; border-radius: 6px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.6); font-weight: 600;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        @media (max-width: 700px) {
+            .summary-grid { grid-template-columns: 1fr 1fr; }
+            .event-grid { grid-template-columns: 1fr 1fr; }
+            .header { padding: 10px 14px; }
+            .header-title { font-size: 14px; }
+            .container { padding: 12px 10px; }
+            .tab-btn { padding: 8px 6px; font-size: 7px; letter-spacing: 1px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="drop-overlay" id="dropOverlay"><div class="drop-text">📂 ОТПУСТИТЕ ФАЙЛ ДЛЯ ЗАГРУЗКИ</div></div>
+
+    <div class="header">
+        <div class="header-left">
+            <span class="logo-star">★</span>
+            <div>
+                <div class="header-title">SANG · Журнал</div>
+                <div class="header-subtitle">San Andreas National Guard</div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button class="btn-rank" onclick="toggleRanks()">ТРЕБОВАНИЯ</button>
+            <button class="btn-rank" onclick="document.getElementById('loadFileInput').click()">📂 ЗАГРУЗИТЬ</button>
+            <input type="file" id="loadFileInput" accept=".json" style="display:none;" onchange="loadFromFile(event)">
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('ma')">📋 Отчеты MA</button>
+            <button class="tab-btn" onclick="switchTab('div')">📊 Отчеты DIV</button>
+            <button class="tab-btn" onclick="switchTab('registry')">🎫 Реестр</button>
+            <button class="tab-btn" onclick="switchTab('exam')">📝 Экзамен</button>
+            <button class="tab-btn" onclick="switchTab('memo')">📕 Памятка</button>
+        </div>
+
+        <!-- ===== ОТЧЕТЫ MA ===== -->
+        <div class="tab-content active" id="tab-ma">
+            <div class="card open" id="rankSelectCard">
+                <div class="card-header" onclick="toggleCard('rankSelectCard')"><span class="icon">🎖️</span> Повышение MA <span class="arrow">▼</span></div>
+                <div class="card-body">
+                    <div class="rank-selector">
+                        <label>С ранга:</label>
+                        <select id="fromRank" onchange="onRankChange()"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
+                        <span class="arrow-rank">→</span>
+                        <label>На ранг:</label>
+                        <select id="toRank" onchange="onRankChange()"><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select>
+                    </div>
+                    <div class="rank-info-badge" id="rankInfo">Требуется: 80 баллов</div>
+                </div>
+            </div>
+            <div class="summary-grid">
+                <div class="stat-box"><div class="stat-value gold" id="totalPoints">0</div><div class="stat-label">Баллов</div></div>
+                <div class="stat-box"><div class="stat-value" id="totalEvents">0</div><div class="stat-label">Записей</div></div>
+                <div class="stat-box"><div class="stat-value green" id="currentRankDisplay">3→4</div><div class="stat-label">Повышение</div></div>
+                <div class="stat-box"><div class="stat-value" id="pointsNeeded">80</div><div class="stat-label">Осталось</div></div>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%;"></div></div>
+                <div class="progress-text" id="progressText">0 / 80 (0%)</div>
+            </div>
+            <div class="card" id="rankCard" style="display:none;">
+                <div class="card-header" onclick="toggleCard('rankCard')"><span class="icon">📋</span> Требования MA <span class="arrow">▼</span></div>
+                <div class="card-body"><table class="rank-table"><thead><tr><th>Переход</th><th>Баллы</th><th>Доп. условия</th></tr></thead><tbody id="rankTableBody"></tbody></table></div>
+            </div>
+            <div class="section-title">📌 Мероприятия MA</div>
+            <div class="event-grid" id="eventList"></div>
+            <div class="card" id="inputCard" style="opacity:0.5;pointer-events:none;">
+                <div class="card-header" onclick="toggleCard('inputCard')"><span class="icon">🔗</span> Добавить запись MA <span class="arrow">▼</span></div>
+                <div class="card-body">
+                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;font-weight:600;" id="selectedEventLabel">Сначала выберите мероприятие</div>
+                    <div class="input-row"><input type="text" id="linkInput" placeholder="Ссылка (необязательно)..." disabled></div>
+                    <div class="extra-blocks">
+                        <div class="extra-block" id="oathBlock" style="display:none;"><span class="extra-icon">🤝</span><span class="extra-label">Присяга:</span><input type="number" id="oathInput" value="0" min="0" onchange="onOathChange()"><span class="extra-hint">+10 за 1</span></div>
+                        <div class="extra-block" id="bonusBlock" style="display:none;"><span class="extra-icon">⭐</span><span class="extra-label">Доп. баллы:</span><input type="number" id="bonusInput" value="0" min="0" onchange="onBonusChange()"><span class="extra-hint">впиши сам</span></div>
+                    </div>
+                    <button class="btn primary" id="addLinkBtn" disabled onclick="addLink()" style="width:100%;">ДОБАВИТЬ</button>
+                    <div class="links-list" id="linksList" style="margin-top:12px;"></div>
+                </div>
+            </div>
+            <div class="section-title">📋 История MA</div>
+            <div id="historyContainer"><div class="empty-state">Нет записей</div></div>
+            <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap;">
+                <button class="btn danger" onclick="resetAll()">Сбросить MA</button>
+                <button class="btn" onclick="exportData()">💾 Скачать файл</button>
+            </div>
+        </div>
+
+        <!-- ===== ОТЧЕТЫ DIV ===== -->
+        <div class="tab-content" id="tab-div">
+            <div class="card open" id="divRankSelectCard">
+                <div class="card-header" onclick="toggleCard('divRankSelectCard')"><span class="icon">🎖️</span> Повышение DIV <span class="arrow">▼</span></div>
+                <div class="card-body">
+                    <div class="rank-selector">
+                        <label>С ранга:</label>
+                        <select id="divFromRank" onchange="onDivRankChange()"><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
+                        <span class="arrow-rank">→</span>
+                        <label>На ранг:</label>
+                        <select id="divToRank" onchange="onDivRankChange()"><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select>
+                    </div>
+                    <div class="rank-info-badge" id="divRankInfo">Требуется: 80 баллов</div>
+                </div>
+            </div>
+            <div class="summary-grid">
+                <div class="stat-box"><div class="stat-value gold" id="divTotalPoints">0</div><div class="stat-label">Баллов</div></div>
+                <div class="stat-box"><div class="stat-value" id="divTotalEvents">0</div><div class="stat-label">Записей</div></div>
+                <div class="stat-box"><div class="stat-value green" id="divCurrentRankDisplay">3→4</div><div class="stat-label">Повышение</div></div>
+                <div class="stat-box"><div class="stat-value" id="divPointsNeeded">80</div><div class="stat-label">Осталось</div></div>
+            </div>
+            <div class="progress-wrap">
+                <div class="progress-bar"><div class="progress-fill" id="divProgressFill" style="width:0%;"></div></div>
+                <div class="progress-text" id="divProgressText">0 / 80 (0%)</div>
+            </div>
+            <div class="card" id="divRankCard" style="display:none;">
+                <div class="card-header" onclick="toggleCard('divRankCard')"><span class="icon">📋</span> Требования DIV <span class="arrow">▼</span></div>
+                <div class="card-body"><table class="rank-table"><thead><tr><th>Переход</th><th>Баллы</th><th>Доп. условия</th></tr></thead><tbody id="divRankTableBody"></tbody></table></div>
+            </div>
+            <div class="section-title">📌 Мероприятия DIV</div>
+            <div class="event-grid" id="divEventList"></div>
+            <div class="card" id="divInputCard" style="opacity:0.5;pointer-events:none;">
+                <div class="card-header" onclick="toggleCard('divInputCard')"><span class="icon">🔗</span> Добавить запись DIV <span class="arrow">▼</span></div>
+                <div class="card-body">
+                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;font-weight:600;" id="divSelectedEventLabel">Сначала выберите мероприятие</div>
+                    <div class="input-row"><input type="text" id="divLinkInput" placeholder="Ссылка (необязательно)..." disabled></div>
+                    <div class="extra-blocks">
+                        <div class="extra-block" id="divHoursBlock" style="display:none;"><span class="extra-icon">⏱️</span><span class="extra-label">Часов:</span><input type="number" id="divHoursInput" value="1" min="1"><span class="extra-hint">× баллов</span></div>
+                        <div class="extra-block" id="divBonusBlock2" style="display:none;"><span class="extra-icon">⭐</span><span class="extra-label">Доп. баллы:</span><input type="number" id="divBonusInput2" value="0" min="0"><span class="extra-hint">впиши сам</span></div>
+                    </div>
+                    <button class="btn primary" id="divAddLinkBtn" disabled onclick="addDivLink()" style="width:100%;">ДОБАВИТЬ</button>
+                    <div class="links-list" id="divLinksList" style="margin-top:12px;"></div>
+                </div>
+            </div>
+            <div class="section-title">📋 История DIV</div>
+            <div id="divHistoryContainer"><div class="empty-state">Нет записей</div></div>
+            <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap;">
+                <button class="btn danger" onclick="resetDivAll()">Сбросить DIV</button>
+            </div>
+        </div>
+
+        <!-- ===== РЕЕСТР ===== -->
+        <div class="tab-content" id="tab-registry">
+            <div class="card open">
+                <div class="card-header"><span class="icon">🎫</span> Реестр пропусков SANG</div>
+                <div class="card-body">
+                    <div class="add-pass-row">
+                        <input type="text" id="newPassName" placeholder="Имя Фамилия">
+                        <input type="text" id="newPassPassport" placeholder="Паспорт">
+                        <input type="text" id="newPassNumber" placeholder="NG-XXX">
+                        <select id="newPassStatus"><option value="active">Активен</option><option value="revoked">Отозван</option></select>
+                        <button class="btn primary" onclick="addPass()" style="white-space:nowrap;">+ ДОБАВИТЬ</button>
+                    </div>
+                    <div class="search-box"><input type="text" id="passSearch" placeholder="Поиск..." oninput="renderPassTable()"></div>
+                    <div class="search-results-count" id="searchCount">Всего: 71</div>
+                    <div class="pass-table-wrap"><table class="pass-table"><thead><tr><th>Имя Фамилия</th><th>Паспорт</th><th>Пропуск</th><th>Статус</th><th></th></tr></thead><tbody id="passTableBody"></tbody></table></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ЭКЗАМЕН ===== -->
+        <div class="tab-content" id="tab-exam">
+            <div class="card open">
+                <div class="card-header"><span class="icon">📝</span> Экзамен по вводной лекции</div>
+                <div class="card-body" style="max-height:70vh;overflow-y:auto;">
+                    <div class="memo-section">
+                        <h3>📋 Процедура экзамена</h3>
+                        <p>В начале экзамена отписываете:</p>
+                        <div class="code-block">/do Экзамен по вводной лекции начался.</div>
+                        <p style="margin-top:10px;">После принятия экзаменов, бойцу, сдавшему экзамены, пишем в IC чат:</p>
+                        <div class="code-block">/me выдал документы о сдаче итогового экзамена
+/do Экзамен по вводной лекции закончен.</div>
+                    </div>
+                    <div class="memo-section">
+                        <h3>❓ Вопросы экзамена</h3>
+                        <div class="exam-question"><div class="q">1. Тен-коды: 10-0, 10-4, 10-20, CODE 0, CODE 1, 2-1, 2-2, 3-1, 3-2, 3-3, 10-70, 10-88, 5-5</div><div class="a">[10-0] Отмена [10-4] Принято [10-20] Локация [CODE 0] Ранен/убит [CODE 1] Огонь [2-1] Занял [2-2] Покинул [3-1] Стабильно [3-2] Критично [3-3] Проникновение [10-70] Подкрепление [10-88] MP [5-5] Нейтрализован</div></div>
+                        <div class="exam-question"><div class="q">2. С какого ранга разрешается увольнительное?</div><div class="a">С 4-го Ранга</div></div>
+                        <div class="exam-question"><div class="q">3. Во сколько начинается и заканчивается рабочий день?</div><div class="a">Начало в 11:00. Окончание после вечернего построения (если нет — в 23:00)</div></div>
+                        <div class="exam-question"><div class="q">4. Как военнослужащие обязаны обращаться друг к другу?</div><div class="a">С уважением на «Вы»</div></div>
+                        <div class="exam-question"><div class="q">5. Что запрещается постовому?</div><div class="a">Выпускать из рук оружие, покидать пост, пропускать посторонних, спать, отключать рацию, контактировать с гражданскими, залезать на будки, бегать, шуметь, слушать музыку, курить</div></div>
+                        <div class="exam-question"><div class="q">6. Действия при проникновении. Можно ли покинуть КПП?</div><div class="a">Запрещено покидать КПП. Делается доклад: КПП1/КПП2 3-3 (проникновение)</div></div>
+                        <div class="exam-question"><div class="q">7. Что запрещено делать в строю?</div><div class="a">Пить, курить, разговаривать, использовать анимации, выкрикивать, делать движения</div></div>
+                        <div class="exam-question"><div class="q">8. Форма доклада в рацию при заступлении на пост</div><div class="a">/b КПП-1/КПП-2 2-1 3-1 Состав: (количество)</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ПАМЯТКА ===== -->
+        <div class="tab-content" id="tab-memo">
+            <div class="card open">
+                <div class="card-header"><span class="icon">📕</span> Памятка военнослужащего SANG</div>
+                <div class="card-body" style="max-height:70vh;overflow-y:auto;">
+                    <div class="memo-section"><h3>🎖 Субординация</h3><p>Приказ старшего выполняется сразу. Обращаемся строго на <span class="highlight">«Вы» — «Сэр» или «Мэм»</span>. Любое хамство или спор = <span class="danger">взыскание!</span> При обращении к старшему начинать со слов <span class="highlight">«Разрешите обратиться»</span>.</p></div>
+                    <div class="memo-section"><h3>⚖ Основные статьи УК</h3><ul><li><span class="highlight">12.7 ч.2 УК</span> — Незаконное проникновение на режимный объект</li><li><span class="highlight">17.1 УК</span> — Посягательство на жизнь сотрудника</li><li><span class="highlight">17.2 УК</span> — Нанесение телесных повреждений представителю власти</li><li><span class="highlight">18.3 УК</span> — Дезертирство</li><li><span class="highlight">18.9 УК</span> — Провокация сотрудников SANG на КПП</li><li><span class="highlight">17.6 (F/R)</span> — Неподчинение требованиям сотрудника SANG</li></ul></div>
+                    <div class="memo-section"><h3>👤 Старший состав</h3><ul><li><span class="highlight">Министр НБ</span> — Dias Normandy</li><li><span class="highlight">Зам. Министра НБ</span> — Jeremy Normandy, Yujiro Normandy, Cody Nightez</li><li><span class="highlight">Генерал Армии</span> — Kesha Normandy</li><li><span class="highlight">Генерал-Лейтенанты</span> — Alex Normandy, Sim Majestic, Grigory Nightez</li></ul></div>
+                    <div class="memo-section"><h3>📊 Иерархия</h3><ul><li><span class="highlight">Куратор</span> — курирует подразделение</li><li><span class="highlight">Командир</span> — руководит отделом</li><li><span class="highlight">Зам. командира</span> — следит за составом, обучает Инструкторов</li><li><span class="highlight">Инструктор</span> — помогает новоприбывшим</li><li><span class="highlight">Основной состав</span> — подчиняется, повышается, обучается</li></ul></div>
+                    <div class="memo-section"><h3>🛡 Служба</h3><p>Охрана Форта-Занкудо. Вызовы через рацию. <span class="danger">Игнорирование рации наказуемо.</span></p></div>
+                    <div class="memo-section"><h3>📢 Законное требование</h3><p>1. Идентифицировать себя (боди-камера, устное заявление)</p><p>2. Фраза <span class="highlight">«Законное требование»</span></p><p>3. Чётко и по закону</p><div class="code-block">«Здравствуйте, сотрудник SANG (удостоверение). Законное требование покинуть территорию Форта Занкудо, ст. 12.7 ч.2 УК.»</div></div>
+                    <div class="memo-section"><h3>💪 Стадии применения силы</h3><ol style="padding-left:18px;font-size:12px;line-height:1.8;"><li><span class="highlight">Присутствие</span></li><li><span class="highlight">Устные требования</span></li><li><span class="highlight">Физическое воздействие</span></li><li><span class="highlight">Нелетальное оружие</span></li><li><span class="highlight">Огнестрельное оружие</span></li></ol></div>
+                    <div class="memo-section"><h3>🕐 Рабочее время</h3><p>Начало: <span class="highlight">11:00</span>. Окончание: после вечернего построения (или <span class="highlight">23:00</span>). Увольнительное — с <span class="highlight">4+ ранга</span>.</p></div>
+                    <div class="memo-section"><h3>🪪 Военный билет</h3><p>Выдаётся при <span class="highlight">6 ранге</span>: нет warn'ов, 2 отбития, 5 поставок, 1 фрак. мероприятие, полы на 1.000$, скрины с бодикамеры.</p></div>
+                    <div class="memo-section"><h3>👕 Форма Академии</h3><p>Фиксированная <span class="highlight">«Академия»</span>. <span class="danger">Платок и маски запрещены!</span></p></div>
+                    <div class="memo-section"><h3>📻 Тен-Коды</h3><div class="code-block">[10-0] Отмена [10-4] Принято [10-20] Локация [CODE 0] Ранен/убит [CODE 1] Огонь [2-1] Занял [2-2] Покинул [3-1] Стабильно [3-2] Критично [3-3] Проникновение [10-70] Подкрепление [10-88] MP [5-5] Нейтрализован</div></div>
+                    <div class="memo-section"><h3>🚧 Служба на КПП и ДВ</h3><p>Посты: КПП-1, КПП-2, ДВ. Доклад каждые 30 мин.</p><div class="code-block">/f КПП-2 2-1 3-1 Состав: N.  (заступил)
+/f КПП-2 3-1 Состав: N.         (каждые 30 мин)
+/f КПП-2 2-2 3-1 Состав: N.    (покинул)</div></div>
+                    <div class="memo-section"><h3>🚫 Выход за пределы ФЗ</h3><p><span class="danger">Строго запрещён</span> без сопровождения или письменного разрешения. <span class="danger">Нарушение — ст. 18.3 УК и увольнение.</span></p></div>
+                    <div class="memo-section"><h3>⚡ Дисциплина</h3><p>В строю: не выкрикивать, не разговаривать, не использовать музыку, не выходить без приказа. <span class="highlight">Вы — лицо армии.</span></p></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ============ РЕЕСТР ============
+        let passRegistry = [
+            { name: 'Kizik Murchalkin', passport: '224259', pass: 'NG-001', status: 'active' },{ name: 'Rizy Normandy', passport: '239292', pass: 'NG-002', status: 'active' },{ name: 'Sakuta Abe', passport: '258629', pass: 'NG-003', status: 'active' },{ name: 'Ame Murchalkin', passport: '243907', pass: 'NG-004', status: 'active' },{ name: 'Alish Murchalkin', passport: '244264', pass: 'NG-005', status: 'active' },{ name: 'Shiori Honda', passport: '266646', pass: 'NG-006', status: 'active' },{ name: 'Rico Murr', passport: '96002', pass: 'NG-007', status: 'revoked' },{ name: 'Thomas Onyx', passport: '305719', pass: 'NG-008', status: 'active' },{ name: 'Riot Onyx', passport: '17795', pass: 'NG-009', status: 'active' },{ name: 'Ella Nightmare', passport: '101105', pass: 'NG-010', status: 'active' },{ name: 'Artem Normandy', passport: '300966', pass: 'NG-011', status: 'active' },{ name: 'Alex Normandy', passport: '162250', pass: 'NG-012', status: 'active' },{ name: 'Mina Homixide', passport: '258755', pass: 'NG-013', status: 'active' },{ name: '', passport: '', pass: 'NG-014', status: 'revoked' },{ name: 'Sima Abe', passport: '265390', pass: 'NG-015', status: 'active' },{ name: 'Matt Grossi', passport: '191347', pass: 'NG-016', status: 'active' },{ name: 'Andreas Miyati', passport: '301626', pass: 'NG-017', status: 'active' },{ name: 'Yato Kaff', passport: '211929', pass: 'NG-018', status: 'active' },{ name: 'Kaiser Murchalkin', passport: '128024', pass: 'NG-019', status: 'active' },{ name: 'Jesica Normandy', passport: '294057', pass: 'NG-020', status: 'active' },{ name: 'Phill Depressed', passport: '306000', pass: 'NG-021', status: 'revoked' },{ name: 'Mars Depressedx', passport: '314538', pass: 'NG-022', status: 'revoked' },{ name: 'Deko Depressed', passport: '204325', pass: 'NG-023', status: 'active' },{ name: 'Dale Depressed', passport: '1344', pass: 'NG-024', status: 'active' },{ name: 'Phoenix Depressed', passport: '242286', pass: 'NG-025', status: 'revoked' },{ name: 'Kai Depressed', passport: '292682', pass: 'NG-026', status: 'revoked' },{ name: 'Tony Depressed', passport: '239581', pass: 'NG-027', status: 'revoked' },{ name: 'Ayuma Depressedov', passport: '210225', pass: 'NG-028', status: 'active' },{ name: 'Llam Onyx', passport: '321952', pass: 'NG-029', status: 'active' },
+            { name: '', passport: '', pass: 'NG-030', status: 'revoked' },{ name: '', passport: '', pass: 'NG-031', status: 'revoked' },{ name: '', passport: '', pass: 'NG-032', status: 'revoked' },{ name: '', passport: '', pass: 'NG-033', status: 'revoked' },{ name: '', passport: '', pass: 'NG-034', status: 'revoked' },{ name: '', passport: '', pass: 'NG-035', status: 'revoked' },{ name: '', passport: '', pass: 'NG-036', status: 'revoked' },{ name: '', passport: '', pass: 'NG-037', status: 'revoked' },{ name: '', passport: '', pass: 'NG-038', status: 'revoked' },{ name: '', passport: '', pass: 'NG-039', status: 'revoked' },{ name: '', passport: '', pass: 'NG-040', status: 'revoked' },{ name: '', passport: '', pass: 'NG-041', status: 'revoked' },{ name: '', passport: '', pass: 'NG-042', status: 'revoked' },{ name: '', passport: '', pass: 'NG-043', status: 'revoked' },{ name: '', passport: '', pass: 'NG-044', status: 'revoked' },{ name: '', passport: '', pass: 'NG-045', status: 'revoked' },{ name: '', passport: '', pass: 'NG-046', status: 'revoked' },{ name: '', passport: '', pass: 'NG-047', status: 'revoked' },{ name: '', passport: '', pass: 'NG-048', status: 'revoked' },{ name: '', passport: '', pass: 'NG-049', status: 'revoked' },{ name: '', passport: '', pass: 'NG-050', status: 'revoked' },{ name: '', passport: '', pass: 'NG-051', status: 'revoked' },{ name: '', passport: '', pass: 'NG-052', status: 'revoked' },{ name: '', passport: '', pass: 'NG-053', status: 'revoked' },{ name: '', passport: '', pass: 'NG-054', status: 'revoked' },{ name: '', passport: '', pass: 'NG-055', status: 'revoked' },{ name: '', passport: '', pass: 'NG-056', status: 'revoked' },{ name: '', passport: '', pass: 'NG-057', status: 'revoked' },{ name: '', passport: '', pass: 'NG-058', status: 'revoked' },{ name: '', passport: '', pass: 'NG-059', status: 'revoked' },{ name: '', passport: '', pass: 'NG-060', status: 'revoked' },{ name: '', passport: '', pass: 'NG-061', status: 'revoked' },{ name: '', passport: '', pass: 'NG-062', status: 'revoked' },{ name: '', passport: '', pass: 'NG-063', status: 'revoked' },{ name: '', passport: '', pass: 'NG-064', status: 'revoked' },{ name: '', passport: '', pass: 'NG-065', status: 'revoked' },{ name: '', passport: '', pass: 'NG-066', status: 'revoked' },
+            { name: 'Emiliano Onyx', passport: '280446', pass: 'NG-067', status: 'active' },{ name: 'Dias Normandy', passport: '210029', pass: 'NG-068', status: 'revoked' },{ name: '', passport: '', pass: 'NG-069', status: 'revoked' },{ name: '', passport: '', pass: 'NG-070', status: 'revoked' },{ name: '', passport: '', pass: 'NG-071', status: 'revoked' },
+        ];
+        function addPass() {
+            const name = document.getElementById('newPassName').value.trim();
+            const passport = document.getElementById('newPassPassport').value.trim();
+            const pass = document.getElementById('newPassNumber').value.trim();
+            const status = document.getElementById('newPassStatus').value;
+            if (!pass) { showToast('Введите номер пропуска'); return; }
+            passRegistry.push({ name, passport, pass, status });
+            passRegistry.sort((a, b) => a.pass.localeCompare(b.pass));
+            document.getElementById('newPassName').value = '';
+            document.getElementById('newPassPassport').value = '';
+            document.getElementById('newPassNumber').value = '';
+            renderPassTable();
+            showToast('Пропуск ' + pass + ' добавлен');
+        }
+        function updatePassField(index, field, value) { passRegistry[index][field] = value; }
+        function deletePass(index) { if (confirm('Удалить ' + passRegistry[index].pass + '?')) { passRegistry.splice(index, 1);
+                renderPassTable();
+                showToast('Удалён'); } }
+        function renderPassTable() {
+            const filter = document.getElementById('passSearch').value.toLowerCase().trim();
+            const tbody = document.getElementById('passTableBody');
+            let filtered = passRegistry.map((p, i) => { p._idx = i; return p; });
+            if (filter) filtered = filtered.filter(p => p.pass.toLowerCase().includes(filter) || p.name.toLowerCase().includes(filter) || p.passport.includes(filter));
+            document.getElementById('searchCount').textContent = filter ? 'Найдено: ' + filtered.length + ' из ' + passRegistry.length : 'Всего: ' + passRegistry.length;
+            if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:rgba(255,255,255,0.25);">Ничего не найдено</td></tr>'; return; }
+            tbody.innerHTML = filtered.map(p => {
+                const statusClass = p.status === 'active' ? 'status-active' : 'status-revoked';
+                const statusText = p.status === 'active' ? 'Активен' : 'Отозван';
+                return `<tr class="${filter?'highlight-match':''}">
+                    <td><input type="text" value="${escapeHtml(p.name)}" onchange="updatePassField(${p._idx},'name',this.value)"></td>
+                    <td><input type="text" value="${escapeHtml(p.passport)}" onchange="updatePassField(${p._idx},'passport',this.value)"></td>
+                    <td><input type="text" value="${escapeHtml(p.pass)}" onchange="updatePassField(${p._idx},'pass',this.value)" style="font-weight:700;"></td>
+                    <td><select class="${statusClass}" onchange="updatePassField(${p._idx},'status',this.value);renderPassTable();">
+                        <option value="active" ${p.status==='active'?'selected':''}>Активен</option>
+                        <option value="revoked" ${p.status==='revoked'?'selected':''}>Отозван</option>
+                    </select></td>
+                    <td><button class="btn danger small" onclick="deletePass(${p._idx})">✕</button></td></tr>`;
+            }).join('');
+        }
+
+        // ===== MA =====
+        const events = [
+            { id: 'accept', name: 'Принятие во фракцию', points: 15, icon: '👤', hasOath: false, hasBonus: false },{ id: 'oath', name: 'Принятие присяги', points: 10, icon: '🤝', hasOath: true, hasBonus: false },{ id: 'training', name: 'Тренировка / Экскурсия кадетам', points: 10, icon: '🎯', hasOath: false, hasBonus: false },{ id: 'exam', name: 'Проведение экзамена кадетам', points: 10, icon: '📝', hasOath: false, hasBonus: false },{ id: 'report_check', name: 'Проверка отчёта на повышение', points: 5, icon: '✅', hasOath: false, hasBonus: false },{ id: 'recruitment', name: 'Проведение набора в SANG', points: 25, icon: '📢', hasOath: false, hasBonus: false },{ id: 'drop', name: 'Дроп', points: 15, icon: '📦', hasOath: false, hasBonus: true },{ id: 'supply', name: 'Поставки', points: 15, icon: '🚛', hasOath: false, hasBonus: true },{ id: 'defense', name: 'Отбитие ФЗ / Острова', points: 10, icon: '🛡️', hasOath: false, hasBonus: true },
+        ];
+        const rankRequirements = [
+            { from: 3, to: 4, points: 80, extra: '—' },{ from: 4, to: 5, points: 120, extra: '—' },{ from: 5, to: 6, points: 160, extra: '—' },{ from: 6, to: 7, points: 200, extra: '—' },{ from: 7, to: 8, points: 250, extra: '+ 1 действие в таск' },{ from: 8, to: 9, points: 300, extra: '+ 2 действия в таск' },{ from: 9, to: 10, points: 350, extra: '+ 4 набора + обзвон' },
+        ];
+        let selectedEventId = null, eventCounts = {}, eventLinks = {}, selectedFromRank = 3, selectedToRank = 4;
+        function getTotalPoints() { let t = 0;
+            events.forEach(e => { t += (eventCounts[e.id] || 0) * e.points; if (eventLinks[e.id]) eventLinks[e.id].forEach(l => { t += l.oath || 0;
+                    t += l.bonus || 0; }); }); return t; }
+
+        function getTotalEvents() { let t = 0;
+            events.forEach(e => t += (eventCounts[e.id] || 0)); return t; }
+
+        function getRequiredPoints() { const r = rankRequirements.find(r => r.from === selectedFromRank && r.to === selectedToRank); return r ? r.points : 0; }
+        function getExtraInfo() { const r = rankRequirements.find(r => r.from === selectedFromRank && r.to === selectedToRank); return r ? r.extra : '—'; }
+        function onRankChange() {
+            selectedFromRank = +document.getElementById('fromRank').value;
+            selectedToRank = +document.getElementById('toRank').value;
+            if (selectedToRank <= selectedFromRank) { selectedToRank = selectedFromRank + 1; if (selectedToRank > 10) selectedToRank = 10;
+                document.getElementById('toRank').value = selectedToRank; }
+            document.getElementById('rankInfo').textContent = 'Требуется: ' + getRequiredPoints() + ' баллов' + (getExtraInfo() !== '—' ? ' | ' + getExtraInfo() : '');
+            renderAll();
+        }
+        function onOathChange() { document.getElementById('oathInput').value = Math.max(0, +document.getElementById('oathInput').value || 0); }
+        function onBonusChange() { document.getElementById('bonusInput').value = Math.max(0, +document.getElementById('bonusInput').value || 0); }
+        function selectEvent(id) {
+            selectedEventId = id; const c = document.getElementById('inputCard');
+            c.style.opacity = '1'; c.style.pointerEvents = 'auto';
+            document.getElementById('linkInput').disabled = false;
+            document.getElementById('addLinkBtn').disabled = false;
+            const ev = events.find(e => e.id === id);
+            document.getElementById('selectedEventLabel').textContent = 'Выбрано: ' + ev.name + ' (+' + ev.points + ')';
+            document.getElementById('oathBlock').style.display = ev.hasOath ? 'flex' : 'none';
+            document.getElementById('bonusBlock').style.display = ev.hasBonus ? 'flex' : 'none';
+            document.getElementById('oathInput').value = 0; document.getElementById('bonusInput').value = 0;
+            document.getElementById('linkInput').value = '';
+            renderLinks(); renderAll(); if (!c.classList.contains('open')) toggleCard('inputCard');
+            c.classList.add('active-card'); setTimeout(() => c.classList.remove('active-card'), 600);
+        }
+        function addLink() {
+            if (!selectedEventId) return;
+            const link = document.getElementById('linkInput').value.trim();
+            const ev = events.find(e => e.id === selectedEventId);
+            let oath = 0, bonus = 0; if (ev.hasOath) { const c = +document.getElementById('oathInput').value || 0; if (c > 0) oath = c * 10; } if (ev.hasBonus) bonus = +document.getElementById('bonusInput').value || 0;
+            if (!eventLinks[selectedEventId]) eventLinks[selectedEventId] = [];
+            eventLinks[selectedEventId].push({ url: link || '(без ссылки)', oath, bonus });
+            eventCounts[selectedEventId] = (eventCounts[selectedEventId] || 0) + 1;
+            document.getElementById('linkInput').value = '';
+            document.getElementById('oathInput').value = 0; document.getElementById('bonusInput').value = 0;
+            renderLinks(); renderAll();
+            const total = ev.points + oath + bonus;
+            showToast('+ ' + total + ' баллов' + (oath||bonus?' (база +'+ev.points+(oath?' +присяга +'+oath:'')+(bonus?' +доп +'+bonus:'')+')':''));
+        }
+        function removeLink(eid, idx) { eventLinks[eid].splice(idx, 1);
+            eventCounts[eid] = Math.max(0, (eventCounts[eid] || 1) - 1);
+            renderLinks(); renderAll(); showToast('Удалено'); }
+        function renderLinks() {
+            const c = document.getElementById('linksList'); if (!selectedEventId || !eventLinks[selectedEventId] || !eventLinks[selectedEventId].length) { c.innerHTML = '<div style="color:rgba(255,255,255,0.2);font-size:11px;padding:8px;font-weight:600;">Нет записей</div>'; return; }
+            const ev = events.find(e => e.id === selectedEventId);
+            c.innerHTML = eventLinks[selectedEventId].map((e, i) => { const t = ev.points + (e.oath||0) + (e.bonus||0); let p = []; if (e.oath) p.push('присяга +'+e.oath); if (e.bonus) p.push('доп +'+e.bonus); return `<div class="link-row"><span style="color:var(--text-muted);">#${i+1}</span> <a href="${escapeHtml(e.url)}" target="_blank">${escapeHtml(e.url)}</a> <span style="color:var(--gold-light);font-size:10px;font-weight:700;">+${t}</span> ${p.length?'<span class="link-bonus">'+p.join(', ')+'</span>':''} <button class="btn danger small" onclick="removeLink(\''+selectedEventId+'\','+i+')">✕</button></div>`; }).join('');
+        }
+        function renderAll() {
+            const tp = getTotalPoints(), te = getTotalEvents(), r = getRequiredPoints(), nd = Math.max(0, r - tp), pg = r > 0 ? Math.min(100, (tp / r) * 100) : 100;
+            document.getElementById('totalPoints').textContent = tp; document.getElementById('totalEvents').textContent = te;
+            document.getElementById('currentRankDisplay').textContent = selectedFromRank + '→' + selectedToRank;
+            document.getElementById('pointsNeeded').textContent = nd;
+            document.getElementById('progressFill').style.width = pg + '%';
+            document.getElementById('progressText').textContent = tp + ' / ' + r + ' (' + Math.round(pg) + '%)' + (getExtraInfo() !== '—' ? ' | ' + getExtraInfo() : '');
+            document.getElementById('eventList').innerHTML = events.map(e => `<div class="event-card ${selectedEventId===e.id?'selected':''}" onclick="selectEvent('${e.id}')"><span class="ev-icon">${e.icon}</span><div class="ev-info"><div class="ev-name">${e.name}</div><div class="ev-points">+${e.points}</div></div><span class="ev-count">${eventCounts[e.id]||0}</span></div>`).join('');
+            document.getElementById('rankTableBody').innerHTML = rankRequirements.map(rr => { const cur = rr.from === selectedFromRank && rr.to === selectedToRank; return `<tr class="${cur?'highlight-row':''}"><td>${rr.from}→${rr.to}</td><td>${rr.points}</td><td>${rr.extra}</td></tr>`; }).join('');
+            const hc = document.getElementById('historyContainer');
+            const all = [];
+            events.forEach(e => { if (eventLinks[e.id]) eventLinks[e.id].forEach((en, i) => all.push({ event: e, entry: en, index: i })); });
+            all.reverse();
+            hc.innerHTML = all.length ? all.map(item => { const t = item.event.points + (item.entry.oath||0) + (item.entry.bonus||0); let p = []; if (item.entry.oath) p.push('присяга +'+item.entry.oath); if (item.entry.bonus) p.push('доп +'+item.entry.bonus); return `<div class="link-row" style="margin-bottom:4px;"><span style="color:var(--gold-light);font-weight:700;">[${item.event.name}]</span> <a href="${escapeHtml(item.entry.url)}" target="_blank">${escapeHtml(item.entry.url)}</a> <span style="color:var(--green-light);font-size:10px;font-weight:700;">+${t}</span> ${p.length?'<span class="link-bonus">'+p.join(', ')+'</span>':''} <button class="btn danger small" onclick="removeLink(\''+item.event.id+'\','+item.index+');renderAll();">✕</button></div>`; }).join('') : '<div class="empty-state">Нет записей</div>';
+        }
+        function resetAll() { if (confirm('Удалить все данные MA?')) { eventCounts = {};
+                eventLinks = {};
+                selectedEventId = null;
+                events.forEach(e => { eventCounts[e.id] = 0;
+                    eventLinks[e.id] = []; });
+                document.getElementById('linkInput').value = '';
+                document.getElementById('oathInput').value = 0;
+                document.getElementById('bonusInput').value = 0;
+                document.getElementById('oathBlock').style.display = 'none';
+                document.getElementById('bonusBlock').style.display = 'none';
+                document.getElementById('inputCard').style.opacity = '0.5';
+                document.getElementById('inputCard').style.pointerEvents = 'none';
+                document.getElementById('linkInput').disabled = true;
+                document.getElementById('addLinkBtn').disabled = true;
+                document.getElementById('selectedEventLabel').textContent = 'Сначала выберите мероприятие';
+                document.getElementById('inputCard').classList.remove('open');
+                renderLinks();
+                renderAll();
+                showToast('MA сброшено'); } }
+
+        // ===== DIV =====
+        const divEvents = [
+            { id: 'div_kpp', name: 'КПП 1/2 или ДВ', points: 30, icon: '🚧', hasHours: true, hasBonus: false, desc: '1 час = 30 баллов' },{ id: 'div_patrol', name: 'Пеший патруль по ФЗ', points: 20, icon: '🚶', hasHours: true, hasBonus: false, desc: '1 час = 20 баллов' },{ id: 'div_training', name: 'Тренировка академии/дивизии', points: 10, icon: '🎯', hasHours: false, hasBonus: false, desc: 'Инструктор DIV и выше' },{ id: 'div_guard', name: 'Охрана набора МА', points: 30, icon: '🛡️', hasHours: false, hasBonus: false },{ id: 'div_specop', name: 'Спецоперация', points: 15, icon: '⚔️', hasHours: false, hasBonus: false, desc: 'Рейд/Поставка/Отбитие/Крафт/Дроп/МП' },
+        ];
+        const divRankRequirements = [
+            { from: 3, to: 4, points: 80, extra: 'Пройти тренировку на стрельбу' },{ from: 4, to: 5, points: 120, extra: '—' },{ from: 5, to: 6, points: 160, extra: '—' },{ from: 6, to: 7, points: 200, extra: '—' },{ from: 7, to: 8, points: 250, extra: '—' },{ from: 8, to: 9, points: 300, extra: '—' },{ from: 9, to: 10, points: 350, extra: '+ обзвон от Зам. Командира или Куратора MA | DIV' },
+        ];
+        let divSelectedEventId = null, divEventCounts = {}, divEventLinks = {}, divSelectedFromRank = 3, divSelectedToRank = 4;
+        function getDivTotalPoints() { let t = 0;
+            divEvents.forEach(e => { t += (divEventCounts[e.id] || 0) * e.points; if (divEventLinks[e.id]) divEventLinks[e.id].forEach(l => { t += l.hoursBonus || 0;
+                    t += l.bonus || 0; }); }); return t; }
+
+        function getDivTotalEvents() { let t = 0;
+            divEvents.forEach(e => t += (divEventCounts[e.id] || 0)); return t; }
+
+        function getDivRequiredPoints() { const r = divRankRequirements.find(r => r.from === divSelectedFromRank && r.to === divSelectedToRank); return r ? r.points : 0; }
+        function getDivExtraInfo() { const r = divRankRequirements.find(r => r.from === divSelectedFromRank && r.to === divSelectedToRank); return r ? r.extra : '—'; }
+        function onDivRankChange() {
+            divSelectedFromRank = +document.getElementById('divFromRank').value;
+            divSelectedToRank = +document.getElementById('divToRank').value;
+            if (divSelectedToRank <= divSelectedFromRank) { divSelectedToRank = divSelectedFromRank + 1; if (divSelectedToRank > 10) divSelectedToRank = 10;
+                document.getElementById('divToRank').value = divSelectedToRank; }
+            document.getElementById('divRankInfo').textContent = 'Требуется: ' + getDivRequiredPoints() + ' баллов' + (getDivExtraInfo() !== '—' ? ' | ' + getDivExtraInfo() : '');
+            renderDivAll();
+        }
+        function selectDivEvent(id) {
+            divSelectedEventId = id; const c = document.getElementById('divInputCard');
+            c.style.opacity = '1'; c.style.pointerEvents = 'auto';
+            document.getElementById('divLinkInput').disabled = false;
+            document.getElementById('divAddLinkBtn').disabled = false;
+            const ev = divEvents.find(e => e.id === id);
+            document.getElementById('divSelectedEventLabel').textContent = 'Выбрано: ' + ev.name + ' (+' + ev.points + ' за раз) — ' + ev.desc;
+            document.getElementById('divHoursBlock').style.display = ev.hasHours ? 'flex' : 'none';
+            document.getElementById('divBonusBlock2').style.display = 'flex';
+            document.getElementById('divHoursInput').value = 1; document.getElementById('divBonusInput2').value = 0;
+            document.getElementById('divLinkInput').value = '';
+            renderDivLinks(); renderDivAll(); if (!c.classList.contains('open')) toggleCard('divInputCard');
+            c.classList.add('active-card'); setTimeout(() => c.classList.remove('active-card'), 600);
+        }
+        function addDivLink() {
+            if (!divSelectedEventId) return;
+            const link = document.getElementById('divLinkInput').value.trim();
+            const ev = divEvents.find(e => e.id === divSelectedEventId);
+            let hours = 1, hoursBonus = 0, bonus = 0; if (ev.hasHours) { hours = Math.max(1, +document.getElementById('divHoursInput').value || 1);
+                hoursBonus = (hours - 1) * ev.points; }
+            bonus = +document.getElementById('divBonusInput2').value || 0;
+            if (!divEventLinks[divSelectedEventId]) divEventLinks[divSelectedEventId] = [];
+            divEventLinks[divSelectedEventId].push({ url: link || '(без ссылки)', hours, hoursBonus, bonus });
+            divEventCounts[divSelectedEventId] = (divEventCounts[divSelectedEventId] || 0) + 1;
+            document.getElementById('divLinkInput').value = '';
+            document.getElementById('divHoursInput').value = 1; document.getElementById('divBonusInput2').value = 0;
+            renderDivLinks(); renderDivAll();
+            const total = ev.points + hoursBonus + bonus;
+            showToast('DIV: +' + total + ' баллов' + (hours > 1 ? ' (' + hours + ' ч × ' + ev.points + ')' : '') + (bonus > 0 ? ' + доп ' + bonus : ''));
+        }
+        function removeDivLink(eid, idx) { divEventLinks[eid].splice(idx, 1);
+            divEventCounts[eid] = Math.max(0, (divEventCounts[eid] || 1) - 1);
+            renderDivLinks(); renderDivAll(); showToast('Удалено'); }
+        function renderDivLinks() {
+            const c = document.getElementById('divLinksList'); if (!divSelectedEventId || !divEventLinks[divSelectedEventId] || !divEventLinks[divSelectedEventId].length) { c.innerHTML = '<div style="color:rgba(255,255,255,0.2);font-size:11px;padding:8px;font-weight:600;">Нет записей</div>'; return; }
+            const ev = divEvents.find(e => e.id === divSelectedEventId);
+            c.innerHTML = divEventLinks[divSelectedEventId].map((e, i) => { const total = ev.points + (e.hoursBonus||0) + (e.bonus||0); let parts = []; if (e.hours > 1) parts.push(e.hours + ' ч'); if (e.bonus > 0) parts.push('доп +' + e.bonus); return `<div class="link-row"><span style="color:var(--text-muted);">#${i+1}</span> <a href="${escapeHtml(e.url)}" target="_blank">${escapeHtml(e.url)}</a> <span style="color:var(--gold-light);font-size:10px;font-weight:700;">+${total}</span> ${parts.length?'<span class="link-bonus">'+parts.join(', ')+'</span>':''} <button class="btn danger small" onclick="removeDivLink(\''+divSelectedEventId+'\','+i+')">✕</button></div>`; }).join('');
+        }
+        function renderDivAll() {
+            const tp = getDivTotalPoints(), te = getDivTotalEvents(), r = getDivRequiredPoints(), nd = Math.max(0, r - tp), pg = r > 0 ? Math.min(100, (tp / r) * 100) : 100;
+            document.getElementById('divTotalPoints').textContent = tp; document.getElementById('divTotalEvents').textContent = te;
+            document.getElementById('divCurrentRankDisplay').textContent = divSelectedFromRank + '→' + divSelectedToRank;
+            document.getElementById('divPointsNeeded').textContent = nd;
+            document.getElementById('divProgressFill').style.width = pg + '%';
+            document.getElementById('divProgressText').textContent = tp + ' / ' + r + ' (' + Math.round(pg) + '%)' + (getDivExtraInfo() !== '—' ? ' | ' + getDivExtraInfo() : '');
+            document.getElementById('divEventList').innerHTML = divEvents.map(e => `<div class="event-card ${divSelectedEventId===e.id?'selected':''}" onclick="selectDivEvent('${e.id}')"><span class="ev-icon">${e.icon}</span><div class="ev-info"><div class="ev-name">${e.name}</div><div class="ev-points">+${e.points}${e.hasHours?'/час':''}</div></div><span class="ev-count">${divEventCounts[e.id]||0}</span></div>`).join('');
+            document.getElementById('divRankTableBody').innerHTML = divRankRequirements.map(rr => { const cur = rr.from === divSelectedFromRank && rr.to === divSelectedToRank; return `<tr class="${cur?'highlight-row':''}"><td>${rr.from}→${rr.to}</td><td>${rr.points}</td><td>${rr.extra}</td></tr>`; }).join('');
+            const hc = document.getElementById('divHistoryContainer');
+            const all = [];
+            divEvents.forEach(e => { if (divEventLinks[e.id]) divEventLinks[e.id].forEach((en, i) => all.push({ event: e, entry: en, index: i })); });
+            all.reverse();
+            hc.innerHTML = all.length ? all.map(item => { const total = item.event.points + (item.entry.hoursBonus||0) + (item.entry.bonus||0); let parts = []; if (item.entry.hours > 1) parts.push(item.entry.hours + ' ч'); if (item.entry.bonus > 0) parts.push('доп +' + item.entry.bonus); return `<div class="link-row" style="margin-bottom:4px;"><span style="color:var(--gold-light);font-weight:700;">[${item.event.name}]</span> <a href="${escapeHtml(item.entry.url)}" target="_blank">${escapeHtml(item.entry.url)}</a> <span style="color:var(--green-light);font-size:10px;font-weight:700;">+${total}</span> ${parts.length?'<span class="link-bonus">'+parts.join(', ')+'</span>':''} <button class="btn danger small" onclick="removeDivLink(\''+item.event.id+'\','+item.index+');renderDivAll();">✕</button></div>`; }).join('') : '<div class="empty-state">Нет записей</div>';
+        }
+        function resetDivAll() { if (confirm('Удалить все данные DIV?')) { divEventCounts = {};
+                divEventLinks = {};
+                divSelectedEventId = null;
+                divEvents.forEach(e => { divEventCounts[e.id] = 0;
+                    divEventLinks[e.id] = []; });
+                document.getElementById('divLinkInput').value = '';
+                document.getElementById('divHoursInput').value = 1;
+                document.getElementById('divBonusInput2').value = 0;
+                document.getElementById('divHoursBlock').style.display = 'none';
+                document.getElementById('divBonusBlock2').style.display = 'none';
+                document.getElementById('divInputCard').style.opacity = '0.5';
+                document.getElementById('divInputCard').style.pointerEvents = 'none';
+                document.getElementById('divLinkInput').disabled = true;
+                document.getElementById('divAddLinkBtn').disabled = true;
+                document.getElementById('divSelectedEventLabel').textContent = 'Сначала выберите мероприятие';
+                document.getElementById('divInputCard').classList.remove('open');
+                renderDivLinks();
+                renderDivAll();
+                showToast('DIV сброшено'); } }
+
+        function escapeHtml(s) { const d = document.createElement('div');
+            d.textContent = s; return d.innerHTML; }
+        function toggleCard(id) { document.getElementById(id).classList.toggle('open'); }
+        function toggleRanks() {
+            ['rankCard', 'divRankCard'].forEach(id => {
+                const c = document.getElementById(id); if (c.style.display === 'none') { c.style.display = 'block';
+                    c.classList.add('open'); } else { c.style.display = 'none';
+                    c.classList.remove('open'); }
+            });
+        }
+        function switchTab(t) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            const tabs = ['ma', 'div', 'registry', 'exam', 'memo'];
+            const idx = tabs.indexOf(t); if (idx >= 0) {
+                document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+                document.getElementById('tab-' + t).classList.add('active'); if (t === 'registry') renderPassTable();
+            }
+        }
+        function getAllData() { return { eventCounts, eventLinks, selectedFromRank, selectedToRank, divEventCounts, divEventLinks, divSelectedFromRank, divSelectedToRank, passRegistry }; }
+        function setAllData(data) {
+            eventCounts = data.eventCounts || {};
+            eventLinks = data.eventLinks || {};
+            selectedFromRank = data.selectedFromRank || 3;
+            selectedToRank = data.selectedToRank || 4;
+            divEventCounts = data.divEventCounts || {};
+            divEventLinks = data.divEventLinks || {};
+            divSelectedFromRank = data.divSelectedFromRank || 3;
+            divSelectedToRank = data.divSelectedToRank || 4; if (data.passRegistry) passRegistry = data.passRegistry;
+            events.forEach(e => { if (!eventCounts[e.id]) eventCounts[e.id] = 0; if (!eventLinks[e.id]) eventLinks[e.id] = []; });
+            divEvents.forEach(e => { if (!divEventCounts[e.id]) divEventCounts[e.id] = 0; if (!divEventLinks[e.id]) divEventLinks[e.id] = []; });
+            document.getElementById('fromRank').value = selectedFromRank;
+            document.getElementById('toRank').value = selectedToRank;
+            document.getElementById('divFromRank').value = divSelectedFromRank;
+            document.getElementById('divToRank').value = divSelectedToRank;
+            onRankChange();
+            onDivRankChange();
+            renderLinks();
+            renderDivLinks();
+            renderAll();
+            renderDivAll();
+            renderPassTable();
+            showToast('Данные загружены');
+        }
+        function loadFromFile(event) {
+            let file; if (event.target && event.target.files) file = event.target.files[0]; else if (event.dataTransfer) file = event.dataTransfer.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) { try { setAllData(JSON.parse(e.target.result)); } catch (err) { showToast('Ошибка формата'); } };
+            reader.readAsText(file); if (event.target) event.target.value = '';
+        }
+        function exportData() { const now = new Date();
+            const name = 'отчет ' + String(now.getDate()).padStart(2,'0') + '.' + String(now.getMonth()+1).padStart(2,'0') + '.' + now.getFullYear() + ' ' + String(now.getHours()).padStart(2,'0') + '-' + String(now.getMinutes()).padStart(2,'0') + '.json';
+            const blob = new Blob([JSON.stringify(getAllData(), null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Файл скачан: ' + name); }
+        function showToast(msg) { const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000); }
+
+        const dropOverlay = document.getElementById('dropOverlay');
+        document.addEventListener('dragover', function(e) { e.preventDefault();
+            e.stopPropagation();
+            dropOverlay.classList.add('show'); });
+        document.addEventListener('dragleave', function(e) { e.preventDefault();
+            e.stopPropagation(); if (e.target === document.documentElement || e.target === document.body) dropOverlay.classList.remove('show'); });
+        dropOverlay.addEventListener('dragover', function(e) { e.preventDefault(); });
+        dropOverlay.addEventListener('drop', function(e) { e.preventDefault();
+            e.stopPropagation();
+            dropOverlay.classList.remove('show');
+            loadFromFile(e); });
+        document.addEventListener('drop', function(e) { e.preventDefault();
+            e.stopPropagation();
+            dropOverlay.classList.remove('show');
+            loadFromFile(e); });
+
+        renderAll();
+        renderDivAll();
+        renderPassTable();
+    </script>
+</body>
+</html>
